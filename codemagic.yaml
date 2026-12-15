@@ -16,7 +16,9 @@ workflows:
           brew untap homebrew/autoupdate || true
           brew untap homebrew/cask-versions || true
           brew untap robotsandpencils/homebrew-made || true
-          brew update
+          # Homebrew API refresh can time out on hosted runners; keep going and let
+          # brew install report whether the required tools are actually unavailable.
+          brew update || echo "Warning: Homebrew update failed (likely transient network/API timeout); continuing with available metadata."
           brew install cmake ninja meson pkg-config autoconf autoconf-archive automake libtool glslang xcodegen sdl3 gh
 
       - name: Initialize DXVK submodule
