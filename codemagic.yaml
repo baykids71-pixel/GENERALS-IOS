@@ -77,7 +77,26 @@ workflows:
           else
             export VULKAN_SDK="$HOME/VulkanSDK/1.4.341.1"
           fi
-          cmake --preset ios-vulkan -DCMAKE_MAKE_PROGRAM="$(command -v ninja)"
+          if ! cmake --preset ios-vulkan -DCMAKE_MAKE_PROGRAM="$(command -v ninja)"; then
+            echo "=== Capturing vcpkg/OpenSSL diagnostic logs ==="
+            DIAG_DIR="build/ios-vulkan/diagnostics"
+            mkdir -p "$DIAG_DIR"
+            for LOG in \
+              "$VCPKG_ROOT/buildtrees/openssl/build-arm64-ios-dbg-err.log" \
+              "$VCPKG_ROOT/buildtrees/openssl/build-arm64-ios-dbg-out.log" \
+              "$VCPKG_ROOT/buildtrees/openssl/cmake-get-vars_C_CXX-arm64-ios.log" \
+              "$VCPKG_ROOT/buildtrees/openssl/cmake-get-vars_C_CXX-arm64-ios-dbg.log" \
+              "$VCPKG_ROOT/buildtrees/openssl/config-arm64-ios-dbg-out.log" \
+              "$VCPKG_ROOT/buildtrees/openssl/config-arm64-ios-dbg-err.log"; do
+              if [ -f "$LOG" ]; then
+                cp "$LOG" "$DIAG_DIR/"
+                echo "===== $LOG (last 200 lines) ====="
+                tail -n 200 "$LOG"
+              fi
+            done
+            echo "Diagnostic logs copied to $DIAG_DIR when available."
+            exit 1
+          fi
           cmake --build build/ios-vulkan --target z_generals --config RelWithDebInfo --parallel 4
 
       - name: Package unsigned IPA
@@ -106,4 +125,5 @@ workflows:
     artifacts:
       - build/GeneralsXZH-unsigned.ipa
       - build/ios-vulkan/**/*.log
+      - build/ios-vulkan/diagnostics/*.log
       - /tmp/xcodebuild_logs/*.log
