@@ -6558,7 +6558,7 @@ void InGameUI::drawMobileActionDock()
 
 		// Border: subtle blue neon
 		Color borderColor = isHighlighted ? GameMakeColor(120, 200, 255, 255) : GameMakeColor(70, 130, 200, 210);
-		TheDisplay->drawRect(bx, by, btnW, btnH, 1, borderColor);
+		TheDisplay->drawOpenRect(bx, by, btnW, btnH, 1, borderColor);
 
 		// Centered label text
 		if (s_dockStrings[i])
