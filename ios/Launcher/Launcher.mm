@@ -4,6 +4,7 @@
 #import <CoreFoundation/CoreFoundation.h>
 
 #include <cstdlib>
+#include <cstring>
 
 static NSString * const kBaseBookmarkKey = @"GXBaseGeneralsFolderBookmark";
 static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
