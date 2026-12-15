@@ -12,6 +12,10 @@ workflows:
         script: |
           set -euo pipefail
           xcodebuild -version
+          # Remove obsolete taps that can make brew update fail on fresh Codemagic runners.
+          brew untap homebrew/autoupdate || true
+          brew untap homebrew/cask-versions || true
+          brew untap robotsandpencils/homebrew-made || true
           brew update
           brew install cmake ninja meson pkg-config autoconf autoconf-archive automake libtool glslang xcodegen sdl3 gh
 
