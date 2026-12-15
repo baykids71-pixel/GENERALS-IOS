@@ -1183,6 +1183,12 @@ target_link_libraries(z_gameengine PUBLIC
     d3d8lib  # Ensure DirectX8 headers available (Windows SDK or DXVK)
 )
 
+# GeneralsX @build OpenAI 15/12/2026 SDL3 headers are used by game-engine
+# sources on iOS/Linux; propagate SDL3 include paths through its interface target.
+if(SAGE_USE_SDL3)
+    target_link_libraries(z_gameengine PUBLIC sdl3lib)
+endif()
+
 target_precompile_headers(z_gameengine PRIVATE
     [["Utility/CppMacros.h"]] # Must be first, to be removed when abandoning VC6
     Include/Precompiled/PreRTS.h
