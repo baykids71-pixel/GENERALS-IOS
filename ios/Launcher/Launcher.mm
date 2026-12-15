@@ -80,21 +80,20 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = [UIColor colorWithRed:0.035 green:0.055 blue:0.085 alpha:1.0];
+    self.view.backgroundColor = [UIColor colorWithRed:0.025 green:0.040 blue:0.065 alpha:1.0];
 
     self.baseURL = [self restoreFolderForKey:kBaseBookmarkKey];
     self.zeroHourURL = [self restoreFolderForKey:kZHBookmarkKey];
 
-    // Keep this first-run surface glyph-free. The previous UILabel/UIButton
-    // text rendering path crashed inside CoreGraphics CGGlyph bitmap generation
-    // on the target iPad OS build. SF Symbol images and shape-only indicators
-    // avoid CoreText glyph rasterization while retaining VoiceOver labels.
+    // Screenshot-inspired layout: strong header, two separate folder cards,
+    // and a prominent gold PLAY control. Keep visible UI glyph-only to avoid
+    // reintroducing the CoreGraphics text-rasterization crash seen previously.
     UIImageView *crest = [[UIImageView alloc] initWithImage:
         [UIImage systemImageNamed:@"command"]];
-    crest.tintColor = [UIColor colorWithRed:0.95 green:0.72 blue:0.28 alpha:1.0];
+    crest.tintColor = [UIColor colorWithRed:0.98 green:0.76 blue:0.30 alpha:1.0];
     crest.contentMode = UIViewContentModeScaleAspectFit;
     crest.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:crest];
+    crest.accessibilityLabel = @"Generals Zero Hour launcher";
 
     UIButton *baseButton = [self makeIconButton:@"folder.badge.plus"
                                    accessibility:@"Choose base Generals folder"];
@@ -111,36 +110,36 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
     self.baseStatus = [self makeStatusDot];
     self.zeroHourStatus = [self makeStatusDot];
 
-    UIStackView *baseRow = [[UIStackView alloc] initWithArrangedSubviews:@[baseButton, self.baseStatus]];
-    baseRow.axis = UILayoutConstraintAxisHorizontal;
-    baseRow.alignment = UIStackViewAlignmentCenter;
-    baseRow.distribution = UIStackViewDistributionEqualSpacing;
+    UIView *baseCard = [self makeFolderCardWithButton:baseButton status:self.baseStatus];
+    UIView *zeroHourCard = [self makeFolderCardWithButton:zeroHourButton status:self.zeroHourStatus];
 
-    UIStackView *zeroHourRow = [[UIStackView alloc] initWithArrangedSubviews:@[zeroHourButton, self.zeroHourStatus]];
-    zeroHourRow.axis = UILayoutConstraintAxisHorizontal;
-    zeroHourRow.alignment = UIStackViewAlignmentCenter;
-    zeroHourRow.distribution = UIStackViewDistributionEqualSpacing;
+    self.playButton.backgroundColor = [UIColor colorWithRed:0.82 green:0.59 blue:0.19 alpha:1.0];
+    self.playButton.layer.borderColor = [UIColor colorWithRed:1.0 green:0.82 blue:0.43 alpha:1.0].CGColor;
+    self.playButton.layer.borderWidth = 2.0;
+    self.playButton.layer.cornerRadius = 18;
+    self.playButton.tintColor = [UIColor colorWithRed:0.07 green:0.09 blue:0.12 alpha:1.0];
 
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[
-        crest, baseRow, zeroHourRow, self.playButton
+        crest, baseCard, zeroHourCard, self.playButton
     ]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentFill;
     stack.distribution = UIStackViewDistributionEqualSpacing;
-    stack.spacing = 22;
+    stack.spacing = 18;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:stack];
 
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
-        [stack.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
-        [stack.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
-        [stack.widthAnchor constraintEqualToConstant:260],
-        [crest.heightAnchor constraintEqualToConstant:76],
-        [baseButton.widthAnchor constraintEqualToConstant:190],
-        [baseButton.heightAnchor constraintEqualToConstant:64],
-        [zeroHourButton.widthAnchor constraintEqualToConstant:190],
-        [zeroHourButton.heightAnchor constraintEqualToConstant:64],
-        [self.playButton.heightAnchor constraintEqualToConstant:72],
+        [stack.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
+        [stack.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor],
+        [stack.widthAnchor constraintEqualToConstant:320],
+        [stack.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:20],
+        [stack.trailingAnchor constraintLessThanOrEqualToAnchor:safe.trailingAnchor constant:-20],
+        [crest.heightAnchor constraintEqualToConstant:72],
+        [baseCard.heightAnchor constraintEqualToConstant:92],
+        [zeroHourCard.heightAnchor constraintEqualToConstant:92],
+        [self.playButton.heightAnchor constraintEqualToConstant:68],
         [self.baseStatus.widthAnchor constraintEqualToConstant:18],
         [self.baseStatus.heightAnchor constraintEqualToConstant:18],
         [self.zeroHourStatus.widthAnchor constraintEqualToConstant:18],
@@ -148,6 +147,34 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
     ]];
 
     [self refreshStatus];
+}
+
+- (UIView *)makeFolderCardWithButton:(UIButton *)button status:(UIView *)status {
+    UIView *card = [[UIView alloc] init];
+    card.backgroundColor = [UIColor colorWithRed:0.075 green:0.105 blue:0.145 alpha:1.0];
+    card.layer.cornerRadius = 16;
+    card.layer.borderWidth = 1.5;
+    card.layer.borderColor = [UIColor colorWithRed:0.55 green:0.43 blue:0.23 alpha:0.85].CGColor;
+    card.layer.shadowColor = UIColor.blackColor.CGColor;
+    card.layer.shadowOpacity = 0.28;
+    card.layer.shadowRadius = 8;
+    card.layer.shadowOffset = CGSizeMake(0, 4);
+
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    status.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:button];
+    [card addSubview:status];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [button.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16],
+        [button.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
+        [button.widthAnchor constraintEqualToConstant:66],
+        [button.heightAnchor constraintEqualToConstant:58],
+        [status.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-18],
+        [status.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
+        [status.leadingAnchor constraintGreaterThanOrEqualToAnchor:button.trailingAnchor constant:12]
+    ]];
+    return card;
 }
 
 - (UIButton *)makeIconButton:(NSString *)symbol accessibility:(NSString *)label {
