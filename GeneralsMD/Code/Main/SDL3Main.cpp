@@ -38,6 +38,7 @@
 // On iOS, SDL renames main() to SDL_main and provides its own UIApplicationMain
 // bootstrap; the app lifecycle (suspend/resume, window) is owned by SDL.
 #include <SDL3/SDL_main.h>
+#include "Launcher.h"
 #include <cerrno>
 #include <sys/stat.h>
 #include <fcntl.h>
@@ -254,6 +255,14 @@ int main(int argc, char* argv[])
 	// Store command line arguments in globals for CommandLine.cpp parser
 	__argc = argc;
 	__argv = argv;
+
+#if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
+	// GeneralsX @feature OpenAI 15/12/2026 Run the native folder launcher before engine startup.
+	if (!GXRunLauncher()) {
+		fprintf(stderr, "INFO: iOS launcher was cancelled or could not be presented.\n");
+		return 0;
+	}
+#endif
 
 #if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
 	// Diagnostic capture: an icon-launched app's stderr goes nowhere we can read,
