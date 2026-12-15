@@ -99,3 +99,21 @@ endif()
 if(MINGW AND COMMAND add_debug_strip_target)
     add_debug_strip_target(z_generals)
 endif()
+
+
+# GeneralsX @feature OpenAI 15/12/2026 Keep the native folder launcher isolated to iOS builds.
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    target_sources(z_generals PRIVATE
+        ${CMAKE_SOURCE_DIR}/ios/Launcher/Launcher.mm
+    )
+    target_include_directories(z_generals PRIVATE
+        ${CMAKE_SOURCE_DIR}/ios/Launcher
+    )
+    set_source_files_properties(${CMAKE_SOURCE_DIR}/ios/Launcher/Launcher.mm
+        PROPERTIES COMPILE_FLAGS "-fobjc-arc"
+    )
+    target_link_libraries(z_generals PRIVATE
+        "-framework UIKit"
+        "-framework UniformTypeIdentifiers"
+    )
+endif()
