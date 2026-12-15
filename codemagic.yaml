@@ -13,7 +13,7 @@ workflows:
           set -euo pipefail
           xcodebuild -version
           brew update
-          brew install cmake ninja meson pkg-config autoconf autoconf-archive automake libtool glslang xcodegen sdl3
+          brew install cmake ninja meson pkg-config autoconf autoconf-archive automake libtool glslang xcodegen sdl3 gh
 
       - name: Initialize DXVK submodule
         script: |
@@ -84,6 +84,20 @@ workflows:
           ./scripts/build/ios/package-ios-zh.sh --dev --unsigned --ipa
           test -s build/GeneralsXZH-unsigned.ipa
           ls -lh build/GeneralsXZH-unsigned.ipa
+
+      - name: Upload IPA to GitHub Releases
+        script: |
+          set -euo pipefail
+          if [ -z "${GITHUB_TOKEN:-}" ]; then
+            echo "GITHUB_TOKEN is missing. Add it as a Secret environment variable in Codemagic."
+            exit 1
+          fi
+          export GH_TOKEN="$GITHUB_TOKEN"
+          RELEASE_TAG="ios-unsigned-${CM_BUILD_ID}"
+          gh release create "$RELEASE_TAG" \
+            --title "Generals Zero Hour iOS Unsigned ${CM_BUILD_ID}" \
+            --notes "Unsigned iOS IPA built by Codemagic. Commit: ${CM_COMMIT:-unknown}" \
+            build/GeneralsXZH-unsigned.ipa
 
     artifacts:
       - build/GeneralsXZH-unsigned.ipa
