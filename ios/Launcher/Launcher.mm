@@ -13,8 +13,8 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
 @property(nonatomic, strong) NSURL *baseURL;
 @property(nonatomic, strong) NSURL *zeroHourURL;
 @property(nonatomic, strong) UIButton *playButton;
-@property(nonatomic, strong) UILabel *baseStatus;
-@property(nonatomic, strong) UILabel *zeroHourStatus;
+@property(nonatomic, strong) UIView *baseStatus;
+@property(nonatomic, strong) UIView *zeroHourStatus;
 @property(nonatomic, assign) BOOL selectingBase;
 @end
 
@@ -68,88 +68,104 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
     self.baseURL = [self restoreFolderForKey:kBaseBookmarkKey];
     self.zeroHourURL = [self restoreFolderForKey:kZHBookmarkKey];
 
-    UILabel *title = [[UILabel alloc] init];
-    title.text = @"COMMAND & CONQUER";
-    title.textColor = [UIColor colorWithRed:0.95 green:0.72 blue:0.28 alpha:1.0];
-    title.font = [UIFont systemFontOfSize:30 weight:UIFontWeightBlack];
-    title.textAlignment = NSTextAlignmentCenter;
+    // Keep this first-run surface glyph-free. The previous UILabel/UIButton
+    // text rendering path crashed inside CoreGraphics CGGlyph bitmap generation
+    // on the target iPad OS build. SF Symbol images and shape-only indicators
+    // avoid CoreText glyph rasterization while retaining VoiceOver labels.
+    UIImageView *crest = [[UIImageView alloc] initWithImage:
+        [UIImage systemImageNamed:@"command"]];
+    crest.tintColor = [UIColor colorWithRed:0.95 green:0.72 blue:0.28 alpha:1.0];
+    crest.contentMode = UIViewContentModeScaleAspectFit;
+    crest.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:crest];
 
-    UILabel *subtitle = [[UILabel alloc] init];
-    subtitle.text = @"GENERALS  •  ZERO HOUR";
-    subtitle.textColor = UIColor.whiteColor;
-    subtitle.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
-    subtitle.textAlignment = NSTextAlignmentCenter;
-
-    self.baseStatus = [[UILabel alloc] init];
-    self.baseStatus.textColor = UIColor.lightGrayColor;
-    self.baseStatus.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
-    self.baseStatus.textAlignment = NSTextAlignmentCenter;
-    self.baseStatus.numberOfLines = 2;
-
-    self.zeroHourStatus = [[UILabel alloc] init];
-    self.zeroHourStatus.textColor = UIColor.lightGrayColor;
-    self.zeroHourStatus.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
-    self.zeroHourStatus.textAlignment = NSTextAlignmentCenter;
-    self.zeroHourStatus.numberOfLines = 2;
-
-    UIButton *baseButton = [self makeButton:@"OPEN BASE GENERALS FOLDER"];
+    UIButton *baseButton = [self makeIconButton:@"folder.badge.plus"
+                                   accessibility:@"Choose base Generals folder"];
     [baseButton addTarget:self action:@selector(chooseBaseFolder) forControlEvents:UIControlEventTouchUpInside];
 
-    UIButton *zeroHourButton = [self makeButton:@"OPEN ZERO HOUR FOLDER"];
+    UIButton *zeroHourButton = [self makeIconButton:@"folder.fill.badge.plus"
+                                      accessibility:@"Choose Zero Hour folder"];
     [zeroHourButton addTarget:self action:@selector(chooseZeroHourFolder) forControlEvents:UIControlEventTouchUpInside];
 
-    self.playButton = [self makeButton:@"PLAY"];
-    self.playButton.titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBlack];
+    self.playButton = [self makeIconButton:@"play.fill" accessibility:@"Play Generals Zero Hour"];
+    self.playButton.accessibilityHint = @"Enabled after both game folders pass validation.";
     [self.playButton addTarget:self action:@selector(playGame) forControlEvents:UIControlEventTouchUpInside];
 
+    self.baseStatus = [self makeStatusDot];
+    self.zeroHourStatus = [self makeStatusDot];
+
+    UIStackView *baseRow = [[UIStackView alloc] initWithArrangedSubviews:@[baseButton, self.baseStatus]];
+    baseRow.axis = UILayoutConstraintAxisHorizontal;
+    baseRow.alignment = UIStackViewAlignmentCenter;
+    baseRow.distribution = UIStackViewDistributionEqualSpacing;
+
+    UIStackView *zeroHourRow = [[UIStackView alloc] initWithArrangedSubviews:@[zeroHourButton, self.zeroHourStatus]];
+    zeroHourRow.axis = UILayoutConstraintAxisHorizontal;
+    zeroHourRow.alignment = UIStackViewAlignmentCenter;
+    zeroHourRow.distribution = UIStackViewDistributionEqualSpacing;
+
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[
-        title, subtitle, baseButton, self.baseStatus, zeroHourButton, self.zeroHourStatus, self.playButton
+        crest, baseRow, zeroHourRow, self.playButton
     ]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentFill;
     stack.distribution = UIStackViewDistributionEqualSpacing;
-    stack.spacing = 12;
+    stack.spacing = 22;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:stack];
 
     [NSLayoutConstraint activateConstraints:@[
         [stack.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
         [stack.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
-        [stack.widthAnchor constraintLessThanOrEqualToConstant:520],
-        [stack.widthAnchor constraintEqualToAnchor:self.view.widthAnchor multiplier:0.72],
-        [self.playButton.heightAnchor constraintEqualToConstant:54],
-        [baseButton.heightAnchor constraintEqualToConstant:48],
-        [zeroHourButton.heightAnchor constraintEqualToConstant:48]
+        [stack.widthAnchor constraintEqualToConstant:260],
+        [crest.heightAnchor constraintEqualToConstant:76],
+        [baseButton.widthAnchor constraintEqualToConstant:190],
+        [baseButton.heightAnchor constraintEqualToConstant:64],
+        [zeroHourButton.widthAnchor constraintEqualToConstant:190],
+        [zeroHourButton.heightAnchor constraintEqualToConstant:64],
+        [self.playButton.heightAnchor constraintEqualToConstant:72],
+        [self.baseStatus.widthAnchor constraintEqualToConstant:18],
+        [self.baseStatus.heightAnchor constraintEqualToConstant:18],
+        [self.zeroHourStatus.widthAnchor constraintEqualToConstant:18],
+        [self.zeroHourStatus.heightAnchor constraintEqualToConstant:18]
     ]];
 
     [self refreshStatus];
 }
 
-- (UIButton *)makeButton:(NSString *)title {
+- (UIButton *)makeIconButton:(NSString *)symbol accessibility:(NSString *)label {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     button.backgroundColor = [UIColor colorWithRed:0.12 green:0.19 blue:0.28 alpha:1.0];
-    button.layer.cornerRadius = 10;
-    button.layer.borderWidth = 1;
-    button.layer.borderColor = [UIColor colorWithRed:0.72 green:0.55 blue:0.25 alpha:0.8].CGColor;
-    [button setTitle:title forState:UIControlStateNormal];
-    [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-    button.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
+    button.layer.cornerRadius = 14;
+    button.layer.borderWidth = 1.5;
+    button.layer.borderColor = [UIColor colorWithRed:0.72 green:0.55 blue:0.25 alpha:0.9].CGColor;
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:27 weight:UIImageSymbolWeightBold];
+    [button setImage:[UIImage systemImageNamed:symbol withConfiguration:config] forState:UIControlStateNormal];
+    button.tintColor = [UIColor colorWithRed:0.98 green:0.78 blue:0.36 alpha:1.0];
+    button.accessibilityLabel = label;
+    button.accessibilityTraits = UIAccessibilityTraitButton;
     return button;
+}
+
+- (UIView *)makeStatusDot {
+    UIView *dot = [[UIView alloc] init];
+    dot.backgroundColor = UIColor.darkGrayColor;
+    dot.layer.cornerRadius = 9;
+    dot.layer.borderWidth = 1;
+    dot.layer.borderColor = UIColor.lightGrayColor.CGColor;
+    dot.isAccessibilityElement = YES;
+    dot.accessibilityLabel = @"Folder not validated";
+    return dot;
 }
 
 - (void)refreshStatus {
     BOOL baseOK = [self folderContainsBIGFiles:self.baseURL];
     BOOL zhOK = [self folderContainsBIGFiles:self.zeroHourURL];
 
-    self.baseStatus.text = baseOK
-        ? [NSString stringWithFormat:@"✓ %@", self.baseURL.lastPathComponent]
-        : @"Not selected — choose the folder containing Generals .big files";
-    self.zeroHourStatus.text = zhOK
-        ? [NSString stringWithFormat:@"✓ %@", self.zeroHourURL.lastPathComponent]
-        : @"Not selected — choose the folder containing Zero Hour .big files";
-
-    self.baseStatus.textColor = baseOK ? UIColor.systemGreenColor : UIColor.lightGrayColor;
-    self.zeroHourStatus.textColor = zhOK ? UIColor.systemGreenColor : UIColor.lightGrayColor;
+    self.baseStatus.backgroundColor = baseOK ? UIColor.systemGreenColor : UIColor.darkGrayColor;
+    self.zeroHourStatus.backgroundColor = zhOK ? UIColor.systemGreenColor : UIColor.darkGrayColor;
+    self.baseStatus.accessibilityLabel = baseOK ? @"Base Generals folder validated" : @"Base Generals folder missing or invalid";
+    self.zeroHourStatus.accessibilityLabel = zhOK ? @"Zero Hour folder validated" : @"Zero Hour folder missing or invalid";
     self.playButton.enabled = baseOK && zhOK;
     self.playButton.alpha = self.playButton.enabled ? 1.0 : 0.35;
 }
