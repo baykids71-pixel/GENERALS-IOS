@@ -41,6 +41,7 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
 
 - (BOOL)folderContainsBIGFiles:(NSURL *)url {
     if (url == nil || !url.isFileURL) return NO;
+
     NSNumber *isDirectory = nil;
     NSError *error = nil;
     if (![url getResourceValue:&isDirectory forKey:NSURLIsDirectoryKey error:&error] ||
@@ -48,13 +49,28 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
 
     NSArray<NSURL *> *items = [[NSFileManager defaultManager]
         contentsOfDirectoryAtURL:url
-        includingPropertiesForKeys:nil
+        includingPropertiesForKeys:@[NSURLIsRegularFileKey, NSURLFileSizeKey]
         options:NSDirectoryEnumerationSkipsHiddenFiles
         error:&error];
     if (items == nil) return NO;
 
+    // Match the engine's BIGF archive loader: require a readable, non-empty
+    // top-level .big file with the BIGF magic, not just a filename extension.
     for (NSURL *item in items) {
-        if ([item.pathExtension caseInsensitiveCompare:@"big"] == NSOrderedSame) {
+        if ([item.pathExtension caseInsensitiveCompare:@"big"] != NSOrderedSame) continue;
+
+        NSNumber *isRegular = nil;
+        NSNumber *fileSize = nil;
+        if (![item getResourceValue:&isRegular forKey:NSURLIsRegularFileKey error:nil] ||
+            !isRegular.boolValue) continue;
+        if (![item getResourceValue:&fileSize forKey:NSURLFileSizeKey error:nil] ||
+            fileSize.unsignedLongLongValue < 12) continue;
+
+        NSFileHandle *handle = [NSFileHandle fileHandleForReadingFromURL:item error:nil];
+        if (handle == nil) continue;
+        NSData *header = [handle readDataOfLength:4];
+        [handle closeFile];
+        if (header.length == 4 && memcmp(header.bytes, "BIGF", 4) == 0) {
             return YES;
         }
     }
