@@ -109,8 +109,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     target_include_directories(z_generals PRIVATE
         ${CMAKE_SOURCE_DIR}/ios/Launcher
     )
+    # The game target's Objective-C++ PCH is built without ARC. This UIKit
+    # launcher needs ARC, so compile it without that incompatible PCH.
     set_source_files_properties(${CMAKE_SOURCE_DIR}/ios/Launcher/Launcher.mm
-        PROPERTIES COMPILE_FLAGS "-fobjc-arc"
+        PROPERTIES
+            COMPILE_FLAGS "-fobjc-arc"
+            SKIP_PRECOMPILE_HEADERS ON
     )
     target_link_libraries(z_generals PRIVATE
         "-framework UIKit"
