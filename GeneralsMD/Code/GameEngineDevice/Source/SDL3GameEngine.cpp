@@ -163,6 +163,7 @@ struct TouchState {
 		SUPPRESSED, // remaining finger after a pinch ends; wait for full release
 		UI,         // touch began on a game UI control; never becomes a camera gesture
 		BUILDING    // placing a building: left-drag controls its facing
+		DOCK        // Mobile Action Dock consumed this touch
 	};
 
 	Phase phase = IDLE;
@@ -347,6 +348,15 @@ void handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &eve
 	switch (event.type) {
 	case SDL_EVENT_FINGER_DOWN:
 		if (s_touch.phase == TouchState::IDLE) {
+			// Preserve the native Mobile Action Dock, which consumes touches before map gestures.
+			if (TheInGameUI && TheDisplay) {
+				const int scaledX = (winW > 0) ? (int)(px * (float)TheDisplay->getWidth() / (float)winW) : (int)px;
+				const int scaledY = (winH > 0) ? (int)(py * (float)TheDisplay->getHeight() / (float)winH) : (int)py;
+				if (TheInGameUI->handleMobileActionDockTouch(scaledX, scaledY, true)) {
+					s_touch.phase = TouchState::DOCK;
+					return;
+				}
+			}
 			s_touch.finger1 = event.tfinger.fingerID;
 			if (touchStartedOverGameUI(px, py, window)) {
 				s_touch.phase = TouchState::UI;
@@ -481,6 +491,15 @@ void handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &eve
 
 	case SDL_EVENT_FINGER_UP:
 	case SDL_EVENT_FINGER_CANCELED:
+		if (s_touch.phase == TouchState::DOCK) {
+			if (TheInGameUI && TheDisplay) {
+				const int scaledX = (winW > 0) ? (int)(px * (float)TheDisplay->getWidth() / (float)winW) : (int)px;
+				const int scaledY = (winH > 0) ? (int)(py * (float)TheDisplay->getHeight() / (float)winH) : (int)py;
+				TheInGameUI->handleMobileActionDockTouch(scaledX, scaledY, false);
+			}
+			s_touch.phase = TouchState::IDLE;
+			return;
+		}
 		if (event.tfinger.fingerID != s_touch.finger1 &&
 		    !(s_touch.phase == TouchState::PAN && event.tfinger.fingerID == s_touch.finger2)) {
 			break;
@@ -571,6 +590,19 @@ void handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &eve
 		s_touch.phase = TouchState::IDLE;
 		break;
 	}
+}
+
+// Release any synthetic button held by an interrupted gesture before focus/suspension.
+void resetTouchState(SDL3Mouse *mouse, SDL_Window *window)
+{
+	if (mouse && window) {
+		if (s_touch.phase == TouchState::UI || s_touch.phase == TouchState::BUILDING ||
+		    s_touch.phase == TouchState::SELECTING) {
+			sendSyntheticMouse(mouse, window, SDL_EVENT_MOUSE_BUTTON_UP,
+			                   s_touch.lastX, s_touch.lastY, SDL_BUTTON_LEFT);
+		}
+	}
+	s_touch = TouchState();
 }
 
 void updateTouchLongPress(SDL3Mouse *mouse, SDL_Window *window)
