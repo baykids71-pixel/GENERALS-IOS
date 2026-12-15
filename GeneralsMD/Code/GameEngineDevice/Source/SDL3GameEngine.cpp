@@ -48,6 +48,7 @@
 #include "StdDevice/Common/StdLocalFileSystem.h"
 #include "StdDevice/Common/StdBIGFileSystem.h"
 #include "Common/GlobalData.h"
+#include "Common/FramePacer.h"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
 #include <cstdio>
@@ -158,7 +159,10 @@ static bool SDLCALL iosLifecycleWatcher(void *userdata, SDL_Event *event)
 //   3 finger tap          -> middle button click (reset camera pitch, angle, and zoom) + haptic
 // ---------------------------------------------------------------------------
 #if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
-#if defined(__has_include)
+// This translation unit is C++, not Objective-C++. Avoid importing objc/objc.h
+// on iOS because its BOOL typedef conflicts with DXVK's Windows compatibility BOOL.
+// The small runtime declarations below are sufficient for the haptic calls.
+#if defined(__has_include) && !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
 #if __has_include(<objc/runtime.h>) && __has_include(<objc/message.h>)
 #include <objc/runtime.h>
 #include <objc/message.h>
