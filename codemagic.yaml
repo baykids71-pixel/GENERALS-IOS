@@ -1,0 +1,91 @@
+workflows:
+  generals-ios-unsigned:
+    name: Generals Zero Hour iOS - Unsigned IPA
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+
+    environment:
+      xcode: 16.2
+
+    scripts:
+      - name: Verify Xcode and install build tools
+        script: |
+          set -euo pipefail
+          xcodebuild -version
+          brew update
+          brew install cmake ninja meson pkg-config autoconf autoconf-archive automake libtool glslang xcodegen sdl3
+
+      - name: Initialize DXVK submodule
+        script: |
+          set -euo pipefail
+          git submodule update --init --recursive references/fbraz3-dxvk
+
+      - name: Install pinned vcpkg
+        script: |
+          set -euo pipefail
+          export VCPKG_ROOT="$HOME/vcpkg"
+          if [ ! -d "$VCPKG_ROOT/.git" ]; then
+            git clone https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
+          fi
+          git -C "$VCPKG_ROOT" fetch --depth=1 origin ffc071e0c08432c60c9b64f00334c0227667931b
+          git -C "$VCPKG_ROOT" checkout --detach ffc071e0c08432c60c9b64f00334c0227667931b
+          "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+          echo "VCPKG_ROOT=$VCPKG_ROOT" >> "$CM_ENV"
+
+      - name: Install LunarG Vulkan SDK
+        script: |
+          set -euo pipefail
+          SDK_VERSION="1.4.341.1"
+          SDK_ROOT="$HOME/VulkanSDK/$SDK_VERSION"
+          if [ ! -f "$SDK_ROOT/lib/MoltenVK.xcframework/ios-arm64/libMoltenVK.a" ] && [ ! -f "$SDK_ROOT/macOS/lib/MoltenVK.xcframework/ios-arm64/libMoltenVK.a" ]; then
+            ZIP="/tmp/vulkansdk-macos-$SDK_VERSION.zip"
+            TMP="/tmp/vulkan-sdk-install"
+            mkdir -p "$TMP"
+            curl -fL --retry 3 -o "$ZIP" "https://sdk.lunarg.com/sdk/download/$SDK_VERSION/mac/vulkansdk-macos-$SDK_VERSION.zip"
+            unzip -q "$ZIP" -d "$TMP"
+            INSTALLER="$(find "$TMP" -type f -name "vulkansdk-macOS-$SDK_VERSION" | head -1)"
+            if [ -z "$INSTALLER" ]; then
+              echo "Vulkan SDK installer was not found in the downloaded archive."
+              exit 1
+            fi
+            "$INSTALLER" --root "$SDK_ROOT" --accept-licenses --default-answer --confirm-command install
+            rm -rf "$TMP" "$ZIP"
+          fi
+          if [ -f "$SDK_ROOT/macOS/lib/MoltenVK.xcframework/ios-arm64/libMoltenVK.a" ]; then
+            echo "VULKAN_SDK=$SDK_ROOT/macOS" >> "$CM_ENV"
+          else
+            echo "VULKAN_SDK=$SDK_ROOT" >> "$CM_ENV"
+          fi
+
+      - name: Fetch MoltenVK and stage fonts
+        script: |
+          set -euo pipefail
+          chmod +x scripts/build/ios/*.sh
+          ./scripts/build/ios/fetch-moltenvk.sh
+          ./scripts/build/ios/stage-fonts.sh
+
+      - name: Configure and compile iOS engine
+        script: |
+          set -euo pipefail
+          export VCPKG_ROOT="$HOME/vcpkg"
+          if [ -d "$HOME/VulkanSDK/1.4.341.1/macOS" ]; then
+            export VULKAN_SDK="$HOME/VulkanSDK/1.4.341.1/macOS"
+          else
+            export VULKAN_SDK="$HOME/VulkanSDK/1.4.341.1"
+          fi
+          cmake --preset ios-vulkan -DCMAKE_MAKE_PROGRAM="$(command -v ninja)"
+          cmake --build build/ios-vulkan --target z_generals --config RelWithDebInfo --parallel 4
+
+      - name: Package unsigned IPA
+        script: |
+          set -euo pipefail
+          export GX_UNSIGNED=1
+          export GX_BUNDLE_ID="com.cnc.generalszh"
+          ./scripts/build/ios/package-ios-zh.sh --dev --unsigned --ipa
+          test -s build/GeneralsXZH-unsigned.ipa
+          ls -lh build/GeneralsXZH-unsigned.ipa
+
+    artifacts:
+      - build/GeneralsXZH-unsigned.ipa
+      - build/ios-vulkan/**/*.log
+      - /tmp/xcodebuild_logs/*.log
