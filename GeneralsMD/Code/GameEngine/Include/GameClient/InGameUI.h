@@ -584,6 +584,13 @@ public:  // ********************************************************************
 	void setDrawRMBScrollAnchor(Bool b) { m_drawRMBScrollAnchor = b; }
 	void setMoveRMBScrollAnchor(Bool b) { m_moveRMBScrollAnchor = b; }
 
+	// Public touch entry point used by the SDL3 iOS input bridge.
+#if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
+	Bool handleMobileActionDockTouch(Int screenX, Int screenY, Bool isDown);
+#else
+	Bool handleMobileActionDockTouch(Int, Int, Bool) { return FALSE; }
+#endif
+
 private:
 	virtual Int getIdleWorkerCount();
 	virtual Object *findIdleWorker( Object *obj);
@@ -600,10 +607,8 @@ private:
 	void drawPlayerInfoList();
 #if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
 	void drawMobileActionDock();
-	Bool handleMobileActionDockTouch(Int screenX, Int screenY, Bool isDown);
 #else
 	void drawMobileActionDock() {}
-	Bool handleMobileActionDockTouch(Int, Int, Bool) { return FALSE; }
 #endif
 
 
