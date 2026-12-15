@@ -248,20 +248,40 @@ extern "C" bool GXRunLauncher(void) {
             if (keyWindow != nil) break;
         }
 
+        // The XcodeGen wrapper uses the legacy UIApplicationDelegate lifecycle
+        // (no UIApplicationSceneManifest), so connectedScenes can be empty.
+        // SDL owns the app window in that configuration; fall back to UIApplication
+        // windows instead of silently leaving the user on a black launch screen.
+        if (keyWindow == nil) {
+            keyWindow = UIApplication.sharedApplication.keyWindow;
+        }
+        if (keyWindow == nil) {
+            for (UIWindow *window in UIApplication.sharedApplication.windows) {
+                if (!window.hidden && window.rootViewController != nil) {
+                    keyWindow = window;
+                    if (window.isKeyWindow) break;
+                }
+            }
+        }
+
         UIViewController *root = keyWindow.rootViewController;
         if (root == nil) {
+            NSLog(@"[GXLauncher] No host window/root view controller is ready.");
             finished = YES;
             accepted = NO;
             return;
         }
 
+        NSLog(@"[GXLauncher] Presenting from host controller: %@", root);
         GXLauncherViewController *launcher = [[GXLauncherViewController alloc] init];
         launcher.modalPresentationStyle = UIModalPresentationFullScreen;
         launcher.completion = ^(BOOL success) {
             accepted = success;
             finished = YES;
         };
-        [root presentViewController:launcher animated:NO completion:nil];
+        [root presentViewController:launcher animated:NO completion:^{
+            NSLog(@"[GXLauncher] Launcher presentation completed.");
+        }];
     });
 
     while (!finished) {
