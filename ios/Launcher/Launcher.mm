@@ -3,6 +3,8 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <CoreFoundation/CoreFoundation.h>
 
+#include <SDL3/SDL.h>
+
 #include <cstdlib>
 #include <cstring>
 
@@ -423,10 +425,10 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
     setenv("CNC_GENERALS_PATH", self.baseURL.fileSystemRepresentation, 1);
     setenv("CNC_GENERALS_ZH_PATH", self.zeroHourURL.fileSystemRepresentation, 1);
 
-    NSLog(@"[GXLauncher][diag] PLAY tapped; both folder URLs are present.");
+    SDL_Log("[GXLauncher][diag] PLAY tapped; both folder URLs are present.");
     if (self.completion) self.completion(YES);
     [self dismissViewControllerAnimated:NO completion:^{
-        NSLog(@"[GXLauncher][diag] launcher dismissed after PLAY.");
+        SDL_Log("[GXLauncher][diag] launcher dismissed after PLAY.");
     }];
 }
 
@@ -437,9 +439,9 @@ extern "C" bool GXRunLauncher(void) {
     __block BOOL finished = NO;
     __block BOOL accepted = NO;
 
-    NSLog(@"[GXLauncher][diag] entry thread=%@ appState=%ld",
-          [NSThread isMainThread] ? @"main" : @"background",
-          (long)UIApplication.sharedApplication.applicationState);
+    SDL_Log("[GXLauncher][diag] entry thread=%s appState=%ld",
+             [NSThread isMainThread] ? "main" : "background",
+             (long)UIApplication.sharedApplication.applicationState);
 
     void (^presentLauncher)(void) = ^{
         @autoreleasepool {
@@ -451,13 +453,14 @@ extern "C" bool GXRunLauncher(void) {
                 if (![scene isKindOfClass:[UIWindowScene class]]) continue;
                 UIWindowScene *windowScene = (UIWindowScene *)scene;
                 sceneCount++;
-                NSLog(@"[GXLauncher][diag] scene=%@ activationState=%ld windows=%lu",
-                      windowScene, (long)windowScene.activationState,
-                      (unsigned long)windowScene.windows.count);
+                SDL_Log("[GXLauncher][diag] scene=%p activationState=%ld windows=%lu",
+                       (__bridge void *)windowScene, (long)windowScene.activationState,
+                       (unsigned long)windowScene.windows.count);
                 for (UIWindow *window in windowScene.windows) {
                     windowCount++;
-                    NSLog(@"[GXLauncher][diag] sceneWindow=%@ key=%d hidden=%d root=%@",
-                          window, window.isKeyWindow, window.hidden, window.rootViewController);
+                    SDL_Log("[GXLauncher][diag] sceneWindow=%p key=%d hidden=%d root=%p",
+                           (__bridge void *)window, window.isKeyWindow, window.hidden,
+                           (__bridge void *)window.rootViewController);
                     if (window.isKeyWindow) { keyWindow = window; break; }
                 }
                 if (keyWindow != nil) break;
@@ -468,8 +471,9 @@ extern "C" bool GXRunLauncher(void) {
             if (keyWindow == nil) {
                 for (UIWindow *window in app.windows) {
                     windowCount++;
-                    NSLog(@"[GXLauncher][diag] legacyWindow=%@ key=%d hidden=%d root=%@",
-                          window, window.isKeyWindow, window.hidden, window.rootViewController);
+                    SDL_Log("[GXLauncher][diag] legacyWindow=%p key=%d hidden=%d root=%p",
+                           (__bridge void *)window, window.isKeyWindow, window.hidden,
+                           (__bridge void *)window.rootViewController);
                     if (!window.hidden && window.rootViewController != nil) {
                         keyWindow = window;
                         if (window.isKeyWindow) break;
@@ -478,27 +482,29 @@ extern "C" bool GXRunLauncher(void) {
             }
 
             UIViewController *root = keyWindow.rootViewController;
-            NSLog(@"[GXLauncher][diag] lookup result scenes=%lu windowsSeen=%lu keyWindow=%@ root=%@",
-                  (unsigned long)sceneCount, (unsigned long)windowCount, keyWindow, root);
+            SDL_Log("[GXLauncher][diag] lookup result scenes=%lu windowsSeen=%lu keyWindow=%p root=%p",
+                   (unsigned long)sceneCount, (unsigned long)windowCount,
+                   (__bridge void *)keyWindow, (__bridge void *)root);
             if (root == nil) {
-                NSLog(@"[GXLauncher][diag] FAIL reason=no_window_or_root appState=%ld",
-                      (long)app.applicationState);
+                SDL_Log("[GXLauncher][diag] FAIL reason=no_window_or_root appState=%ld",
+                       (long)app.applicationState);
                 finished = YES;
                 return;
             }
 
-            NSLog(@"[GXLauncher][diag] attempting presentation root=%@ alreadyPresented=%@",
-                  root, root.presentedViewController);
+            SDL_Log("[GXLauncher][diag] attempting presentation root=%p alreadyPresented=%p",
+                   (__bridge void *)root, (__bridge void *)root.presentedViewController);
             GXLauncherViewController *launcher = [[GXLauncherViewController alloc] init];
             launcher.modalPresentationStyle = UIModalPresentationFullScreen;
             launcher.completion = ^(BOOL success) {
                 accepted = success;
                 finished = YES;
-                NSLog(@"[GXLauncher][diag] completion invoked accepted=%d", success);
+                SDL_Log("[GXLauncher][diag] completion invoked accepted=%d", success);
             };
             [root presentViewController:launcher animated:NO completion:^{
-                NSLog(@"[GXLauncher][diag] PRESENTATION_COMPLETED presented=%d presenter=%@",
-                      launcher.presentingViewController != nil, launcher.presentingViewController);
+                SDL_Log("[GXLauncher][diag] PRESENTATION_COMPLETED presented=%d presenter=%p",
+                       launcher.presentingViewController != nil,
+                       (__bridge void *)launcher.presentingViewController);
             }];
         }
     };
@@ -525,6 +531,6 @@ extern "C" bool GXRunLauncher(void) {
         dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
     }
 
-    NSLog(@"[GXLauncher][diag] exit accepted=%d finished=%d", accepted, finished);
+    SDL_Log("[GXLauncher][diag] exit accepted=%d finished=%d", accepted, finished);
     return accepted;
 }
