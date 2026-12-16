@@ -429,59 +429,74 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
 
 @end
 
-// GeneralsX @feature OpenAI 15/12/2026 Present the launcher before SDL initializes the game.
+// GeneralsX @feature OpenAI 15/12/2026 Present the native folder launcher on UIKit's main thread.
 extern "C" bool GXRunLauncher(void) {
     __block BOOL finished = NO;
     __block BOOL accepted = NO;
 
-    dispatch_async(dispatch_get_main_queue(), ^{
-        UIWindow *keyWindow = nil;
-        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
-            if (![scene isKindOfClass:[UIWindowScene class]]) continue;
-            for (UIWindow *window in ((UIWindowScene *)scene).windows) {
-                if (window.isKeyWindow) { keyWindow = window; break; }
+    void (^presentLauncher)(void) = ^{
+        @autoreleasepool {
+            UIWindow *keyWindow = nil;
+            for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+                if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+                for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+                    if (window.isKeyWindow) { keyWindow = window; break; }
+                }
+                if (keyWindow != nil) break;
             }
-            if (keyWindow != nil) break;
-        }
 
-        // The XcodeGen wrapper uses the legacy UIApplicationDelegate lifecycle
-        // (no UIApplicationSceneManifest), so connectedScenes can be empty.
-        // SDL owns the app window in that configuration; fall back to UIApplication
-        // windows instead of silently leaving the user on a black launch screen.
-        if (keyWindow == nil) {
-            keyWindow = UIApplication.sharedApplication.keyWindow;
-        }
-        if (keyWindow == nil) {
-            for (UIWindow *window in UIApplication.sharedApplication.windows) {
-                if (!window.hidden && window.rootViewController != nil) {
-                    keyWindow = window;
-                    if (window.isKeyWindow) break;
+            // SDL's iOS bootstrap may use the legacy app-delegate lifecycle.
+            if (keyWindow == nil) keyWindow = UIApplication.sharedApplication.keyWindow;
+            if (keyWindow == nil) {
+                for (UIWindow *window in UIApplication.sharedApplication.windows) {
+                    if (!window.hidden && window.rootViewController != nil) {
+                        keyWindow = window;
+                        if (window.isKeyWindow) break;
+                    }
                 }
             }
+
+            UIViewController *root = keyWindow.rootViewController;
+            if (root == nil) {
+                NSLog(@"[GXLauncher] No host window/root view controller is ready.");
+                finished = YES;
+                return;
+            }
+
+            NSLog(@"[GXLauncher] Presenting from host controller: %@", root);
+            GXLauncherViewController *launcher = [[GXLauncherViewController alloc] init];
+            launcher.modalPresentationStyle = UIModalPresentationFullScreen;
+            launcher.completion = ^(BOOL success) {
+                accepted = success;
+                finished = YES;
+            };
+            [root presentViewController:launcher animated:NO completion:^{
+                NSLog(@"[GXLauncher] Launcher presentation completed.");
+            }];
         }
+    };
 
-        UIViewController *root = keyWindow.rootViewController;
-        if (root == nil) {
-            NSLog(@"[GXLauncher] No host window/root view controller is ready.");
-            finished = YES;
-            accepted = NO;
-            return;
+    if ([NSThread isMainThread]) {
+        // SDL_main can run on UIKit's main thread. Pump that run loop so the
+        // queued UIKit presentation and button callbacks can execute.
+        dispatch_async(dispatch_get_main_queue(), presentLauncher);
+        while (!finished) {
+            CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, true);
         }
-
-        NSLog(@"[GXLauncher] Presenting from host controller: %@", root);
-        GXLauncherViewController *launcher = [[GXLauncherViewController alloc] init];
-        launcher.modalPresentationStyle = UIModalPresentationFullScreen;
-        launcher.completion = ^(BOOL success) {
-            accepted = success;
-            finished = YES;
-        };
-        [root presentViewController:launcher animated:NO completion:^{
-            NSLog(@"[GXLauncher] Launcher presentation completed.");
-        }];
-    });
-
-    while (!finished) {
-        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, true);
+    } else {
+        // If SDL invokes its entry point off-main, never pump a background
+        // thread's run loop while waiting for work queued to the main queue.
+        // A semaphore safely bridges the UIKit callback back to SDL_main.
+        dispatch_semaphore_t done = dispatch_semaphore_create(0);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            presentLauncher();
+            while (!finished) {
+                CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, true);
+            }
+            dispatch_semaphore_signal(done);
+        });
+        dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
     }
+
     return accepted;
 }
