@@ -78,54 +78,132 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
     return NO;
 }
 
+- (UILabel *)makeLabel:(NSString *)text size:(CGFloat)size weight:(UIFontWeight)weight color:(UIColor *)color {
+    UILabel *label = [[UILabel alloc] init];
+    label.text = text;
+    label.font = [UIFont systemFontOfSize:size weight:weight];
+    label.textColor = color;
+    label.numberOfLines = 0;
+    return label;
+}
+
+- (UIButton *)makeFolderButton:(NSString *)title symbol:(NSString *)symbol accessibility:(NSString *)accessibility {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightMedium];
+    [button setImage:[UIImage systemImageNamed:symbol withConfiguration:config] forState:UIControlStateNormal];
+    [button setTitle:[@"  " stringByAppendingString:title] forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    button.tintColor = [UIColor colorWithWhite:0.78 alpha:1.0];
+    [button setTitleColor:[UIColor colorWithWhite:0.78 alpha:1.0] forState:UIControlStateNormal];
+    button.backgroundColor = UIColor.clearColor;
+    button.layer.cornerRadius = 24;
+    button.layer.borderWidth = 1.0;
+    button.layer.borderColor = [UIColor colorWithWhite:0.18 alpha:1.0].CGColor;
+    button.accessibilityLabel = accessibility;
+    button.accessibilityTraits = UIAccessibilityTraitButton;
+    button.contentEdgeInsets = UIEdgeInsetsMake(12, 12, 12, 12);
+    return button;
+}
+
+- (UIView *)makeFolderCardWithTitle:(NSString *)title subtitle:(NSString *)subtitle button:(UIButton *)button status:(UIView *)status {
+    UIView *card = [[UIView alloc] init];
+    card.backgroundColor = UIColor.blackColor;
+    card.layer.cornerRadius = 18;
+    card.layer.borderWidth = 1.0;
+    card.layer.borderColor = [UIColor colorWithWhite:0.19 alpha:1.0].CGColor;
+
+    UILabel *heading = [self makeLabel:title size:19 weight:UIFontWeightBold color:UIColor.whiteColor];
+    UILabel *folderTitle = [self makeLabel:@"Belum dipilih" size:17 weight:UIFontWeightBold color:UIColor.whiteColor];
+    UILabel *detail = [self makeLabel:subtitle size:13 weight:UIFontWeightRegular color:[UIColor colorWithWhite:0.72 alpha:1.0]];
+    UILabel *required = [self makeLabel:@"Required" size:12 weight:UIFontWeightSemibold color:[UIColor colorWithRed:1.0 green:0.43 blue:0.20 alpha:1.0]];
+    required.backgroundColor = [UIColor colorWithRed:0.22 green:0.09 blue:0.045 alpha:1.0];
+    required.textAlignment = NSTextAlignmentCenter;
+    required.layer.cornerRadius = 13;
+    required.layer.masksToBounds = YES;
+
+    UIStackView *statusText = [[UIStackView alloc] initWithArrangedSubviews:@[folderTitle, detail]];
+    statusText.axis = UILayoutConstraintAxisVertical;
+    statusText.spacing = 2;
+
+    UIStackView *statusRow = [[UIStackView alloc] initWithArrangedSubviews:@[status, statusText, required]];
+    statusRow.axis = UILayoutConstraintAxisHorizontal;
+    statusRow.alignment = UIStackViewAlignmentCenter;
+    statusRow.spacing = 12;
+
+    UIStackView *content = [[UIStackView alloc] initWithArrangedSubviews:@[heading, statusRow, button]];
+    content.axis = UILayoutConstraintAxisVertical;
+    content.spacing = 12;
+    content.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:content];
+    [NSLayoutConstraint activateConstraints:@[
+        [content.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16],
+        [content.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16],
+        [content.topAnchor constraintEqualToAnchor:card.topAnchor constant:16],
+        [content.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-16],
+        [required.widthAnchor constraintEqualToConstant:76],
+        [required.heightAnchor constraintEqualToConstant:26],
+        [status.widthAnchor constraintEqualToConstant:22],
+        [status.heightAnchor constraintEqualToConstant:22],
+        [button.heightAnchor constraintEqualToConstant:48]
+    ]];
+    return card;
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = [UIColor colorWithRed:0.025 green:0.040 blue:0.065 alpha:1.0];
-
+    self.view.backgroundColor = UIColor.blackColor;
     self.baseURL = [self restoreFolderForKey:kBaseBookmarkKey];
     self.zeroHourURL = [self restoreFolderForKey:kZHBookmarkKey];
 
-    // Screenshot-inspired layout: strong header, two separate folder cards,
-    // and a prominent gold PLAY control. Keep visible UI glyph-only to avoid
-    // reintroducing the CoreGraphics text-rasterization crash seen previously.
-    UIImageView *crest = [[UIImageView alloc] initWithImage:
-        [UIImage systemImageNamed:@"command"]];
-    crest.tintColor = [UIColor colorWithRed:0.98 green:0.76 blue:0.30 alpha:1.0];
-    crest.contentMode = UIViewContentModeScaleAspectFit;
-    crest.translatesAutoresizingMaskIntoConstraints = NO;
-    crest.accessibilityLabel = @"Generals Zero Hour launcher";
+    UIColor *muted = [UIColor colorWithWhite:0.76 alpha:1.0];
+    UILabel *title = [self makeLabel:@"GENERALS" size:29 weight:UIFontWeightHeavy color:UIColor.whiteColor];
+    title.textAlignment = NSTextAlignmentCenter;
+    UILabel *subtitle = [self makeLabel:@"ZERO HOUR LAUNCHER" size:23 weight:UIFontWeightBold color:[UIColor colorWithWhite:0.88 alpha:1.0]];
+    subtitle.textAlignment = NSTextAlignmentCenter;
+    UILabel *platform = [self makeLabel:@"iOS / iPadOS" size:15 weight:UIFontWeightMedium color:muted];
+    platform.textAlignment = NSTextAlignmentCenter;
 
-    UIButton *baseButton = [self makeIconButton:@"folder.badge.plus"
-                                   accessibility:@"Choose base Generals folder"];
-    [baseButton addTarget:self action:@selector(chooseBaseFolder) forControlEvents:UIControlEventTouchUpInside];
-
-    UIButton *zeroHourButton = [self makeIconButton:@"folder.fill.badge.plus"
-                                      accessibility:@"Choose Zero Hour folder"];
-    [zeroHourButton addTarget:self action:@selector(chooseZeroHourFolder) forControlEvents:UIControlEventTouchUpInside];
-
-    self.playButton = [self makeIconButton:@"play.fill" accessibility:@"Play Generals Zero Hour"];
-    self.playButton.accessibilityHint = @"Enabled after both game folders pass validation.";
-    [self.playButton addTarget:self action:@selector(playGame) forControlEvents:UIControlEventTouchUpInside];
+    UIStackView *header = [[UIStackView alloc] initWithArrangedSubviews:@[title, subtitle, platform]];
+    header.axis = UILayoutConstraintAxisVertical;
+    header.alignment = UIStackViewAlignmentCenter;
+    header.spacing = 8;
 
     self.baseStatus = [self makeStatusDot];
     self.zeroHourStatus = [self makeStatusDot];
 
-    UIView *baseCard = [self makeFolderCardWithButton:baseButton status:self.baseStatus];
-    UIView *zeroHourCard = [self makeFolderCardWithButton:zeroHourButton status:self.zeroHourStatus];
+    UIButton *baseButton = [self makeFolderButton:@"OPEN BASE GENERALS FILE" symbol:@"folder" accessibility:@"Choose Base Generals data folder"];
+    [baseButton addTarget:self action:@selector(chooseBaseFolder) forControlEvents:UIControlEventTouchUpInside];
+    UIButton *zeroHourButton = [self makeFolderButton:@"OPEN ZERO HOUR FILE" symbol:@"folder" accessibility:@"Choose Zero Hour data folder"];
+    [zeroHourButton addTarget:self action:@selector(chooseZeroHourFolder) forControlEvents:UIControlEventTouchUpInside];
 
-    self.playButton.backgroundColor = [UIColor colorWithRed:0.82 green:0.59 blue:0.19 alpha:1.0];
-    self.playButton.layer.borderColor = [UIColor colorWithRed:1.0 green:0.82 blue:0.43 alpha:1.0].CGColor;
-    self.playButton.layer.borderWidth = 2.0;
-    self.playButton.layer.cornerRadius = 18;
-    self.playButton.tintColor = [UIColor colorWithRed:0.07 green:0.09 blue:0.12 alpha:1.0];
+    UIView *baseCard = [self makeFolderCardWithTitle:@"1. Base Generals" subtitle:@"Pilih folder data Base Generals" button:baseButton status:self.baseStatus];
+    UIView *zeroHourCard = [self makeFolderCardWithTitle:@"2. Zero Hour" subtitle:@"Pilih folder data Zero Hour" button:zeroHourButton status:self.zeroHourStatus];
+
+    self.playButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.playButton setTitle:@"🔒  PLAY" forState:UIControlStateNormal];
+    self.playButton.titleLabel.font = [UIFont systemFontOfSize:18 weight:UIFontWeightBold];
+    [self.playButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    self.playButton.backgroundColor = [UIColor colorWithWhite:0.13 alpha:1.0];
+    self.playButton.layer.cornerRadius = 28;
+    self.playButton.accessibilityLabel = @"Play Generals Zero Hour";
+    self.playButton.accessibilityHint = @"Enabled after both game folders pass validation.";
+    [self.playButton addTarget:self action:@selector(playGame) forControlEvents:UIControlEventTouchUpInside];
+
+    UILabel *hint = [self makeLabel:@"PLAY terkunci sampai kedua folder dipilih dan valid." size:13 weight:UIFontWeightMedium color:muted];
+    hint.textAlignment = NSTextAlignmentCenter;
+    UILabel *watermark = [self makeLabel:@"Original repository owner: pinaypal" size:10 weight:UIFontWeightRegular color:[UIColor colorWithWhite:0.38 alpha:1.0]];
+    watermark.textAlignment = NSTextAlignmentCenter;
+
+    UIView *divider = [[UIView alloc] init];
+    divider.backgroundColor = [UIColor colorWithWhite:0.12 alpha:1.0];
+    [divider.heightAnchor constraintEqualToConstant:1].active = YES;
 
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[
-        crest, baseCard, zeroHourCard, self.playButton
+        header, divider, baseCard, zeroHourCard, self.playButton, hint, watermark
     ]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentFill;
-    stack.distribution = UIStackViewDistributionEqualSpacing;
-    stack.spacing = 18;
+    stack.spacing = 14;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:stack];
 
@@ -133,70 +211,25 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
     [NSLayoutConstraint activateConstraints:@[
         [stack.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
         [stack.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor],
-        [stack.widthAnchor constraintEqualToConstant:320],
-        [stack.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:20],
-        [stack.trailingAnchor constraintLessThanOrEqualToAnchor:safe.trailingAnchor constant:-20],
-        [crest.heightAnchor constraintEqualToConstant:72],
-        [baseCard.heightAnchor constraintEqualToConstant:92],
-        [zeroHourCard.heightAnchor constraintEqualToConstant:92],
-        [self.playButton.heightAnchor constraintEqualToConstant:68],
-        [self.baseStatus.widthAnchor constraintEqualToConstant:18],
-        [self.baseStatus.heightAnchor constraintEqualToConstant:18],
-        [self.zeroHourStatus.widthAnchor constraintEqualToConstant:18],
-        [self.zeroHourStatus.heightAnchor constraintEqualToConstant:18]
+        [stack.widthAnchor constraintLessThanOrEqualToConstant:560],
+        [stack.widthAnchor constraintEqualToAnchor:safe.widthAnchor constant:-36],
+        [stack.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:18],
+        [stack.trailingAnchor constraintLessThanOrEqualToAnchor:safe.trailingAnchor constant:-18],
+        [header.heightAnchor constraintGreaterThanOrEqualToConstant:112],
+        [baseCard.heightAnchor constraintGreaterThanOrEqualToConstant:190],
+        [zeroHourCard.heightAnchor constraintGreaterThanOrEqualToConstant:190],
+        [self.playButton.heightAnchor constraintEqualToConstant:56]
     ]];
 
     [self refreshStatus];
 }
 
-- (UIView *)makeFolderCardWithButton:(UIButton *)button status:(UIView *)status {
-    UIView *card = [[UIView alloc] init];
-    card.backgroundColor = [UIColor colorWithRed:0.075 green:0.105 blue:0.145 alpha:1.0];
-    card.layer.cornerRadius = 16;
-    card.layer.borderWidth = 1.5;
-    card.layer.borderColor = [UIColor colorWithRed:0.55 green:0.43 blue:0.23 alpha:0.85].CGColor;
-    card.layer.shadowColor = UIColor.blackColor.CGColor;
-    card.layer.shadowOpacity = 0.28;
-    card.layer.shadowRadius = 8;
-    card.layer.shadowOffset = CGSizeMake(0, 4);
-
-    button.translatesAutoresizingMaskIntoConstraints = NO;
-    status.translatesAutoresizingMaskIntoConstraints = NO;
-    [card addSubview:button];
-    [card addSubview:status];
-
-    [NSLayoutConstraint activateConstraints:@[
-        [button.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16],
-        [button.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
-        [button.widthAnchor constraintEqualToConstant:66],
-        [button.heightAnchor constraintEqualToConstant:58],
-        [status.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-18],
-        [status.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
-        [status.leadingAnchor constraintGreaterThanOrEqualToAnchor:button.trailingAnchor constant:12]
-    ]];
-    return card;
-}
-
-- (UIButton *)makeIconButton:(NSString *)symbol accessibility:(NSString *)label {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
-    button.backgroundColor = [UIColor colorWithRed:0.12 green:0.19 blue:0.28 alpha:1.0];
-    button.layer.cornerRadius = 14;
-    button.layer.borderWidth = 1.5;
-    button.layer.borderColor = [UIColor colorWithRed:0.72 green:0.55 blue:0.25 alpha:0.9].CGColor;
-    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:27 weight:UIImageSymbolWeightBold];
-    [button setImage:[UIImage systemImageNamed:symbol withConfiguration:config] forState:UIControlStateNormal];
-    button.tintColor = [UIColor colorWithRed:0.98 green:0.78 blue:0.36 alpha:1.0];
-    button.accessibilityLabel = label;
-    button.accessibilityTraits = UIAccessibilityTraitButton;
-    return button;
-}
-
 - (UIView *)makeStatusDot {
     UIView *dot = [[UIView alloc] init];
-    dot.backgroundColor = UIColor.darkGrayColor;
-    dot.layer.cornerRadius = 9;
-    dot.layer.borderWidth = 1;
-    dot.layer.borderColor = UIColor.lightGrayColor.CGColor;
+    dot.backgroundColor = UIColor.clearColor;
+    dot.layer.cornerRadius = 4;
+    dot.layer.borderWidth = 1.5;
+    dot.layer.borderColor = [UIColor colorWithWhite:0.72 alpha:1.0].CGColor;
     dot.isAccessibilityElement = YES;
     dot.accessibilityLabel = @"Folder not validated";
     return dot;
