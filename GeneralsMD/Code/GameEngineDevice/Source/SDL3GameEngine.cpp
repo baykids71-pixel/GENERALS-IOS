@@ -162,7 +162,7 @@ struct TouchState {
 		PAN,        // two-finger pinch zoom
 		SUPPRESSED, // remaining finger after a pinch ends; wait for full release
 		UI,         // touch began on a game UI control; never becomes a camera gesture
-		BUILDING    // placing a building: left-drag controls its facing
+		BUILDING,   // placing a building: left-drag controls its facing
 		DOCK        // Mobile Action Dock consumed this touch
 	};
 
