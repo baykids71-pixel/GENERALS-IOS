@@ -1061,6 +1061,44 @@ void InitSkirmishGameGadgets()
   DEBUG_ASSERTCRASH(comboBoxStartingCash, ("Could not find the comboBoxStartingCash"));
   PopulateStartingCashComboBox(comboBoxStartingCash, TheSkirmishGameInfo );
 
+  // GeneralsX: Extra high starting-cash choices are intentionally added only
+  // to the Skirmish menu; the shared multiplayer settings list is unchanged.
+  {
+    const UnsignedInt extraStartingCash[] = {
+      250000, 500000, 750000, 1000000, 2000000, 5000000, 10000000
+    };
+    const Int extraCount = sizeof(extraStartingCash) / sizeof(extraStartingCash[0]);
+    for (Int i = 0; i < extraCount; ++i)
+    {
+      const UnsignedInt amount = extraStartingCash[i];
+      Bool alreadyPresent = FALSE;
+      const Int existingCount = GadgetComboBoxGetLength(comboBoxStartingCash);
+      for (Int j = 0; j < existingCount; ++j)
+      {
+        const UnsignedInt existingAmount = static_cast<UnsignedInt>(
+          reinterpret_cast<intptr_t>(GadgetComboBoxGetItemData(comboBoxStartingCash, j)));
+        if (existingAmount == amount)
+        {
+          alreadyPresent = TRUE;
+          break;
+        }
+      }
+
+      if (!alreadyPresent)
+      {
+        UnicodeString label;
+        label.format(TheGameText->fetch("GUI:StartingMoneyFormat"), amount);
+        const Int newIndex = GadgetComboBoxAddEntry(
+          comboBoxStartingCash, label,
+          comboBoxStartingCash->winGetEnabled()
+            ? comboBoxStartingCash->winGetEnabledTextColor()
+            : comboBoxStartingCash->winGetDisabledTextColor());
+        GadgetComboBoxSetItemData(comboBoxStartingCash, newIndex,
+          reinterpret_cast<void *>(static_cast<intptr_t>(amount)));
+      }
+    }
+  }
+
 	textEntryPlayerNameID = TheNameKeyGenerator->nameToKey( "SkirmishGameOptionsMenu.wnd:TextEntryPlayerName" );
   textEntryPlayerName = TheWindowManager->winGetWindowFromId( nullptr, textEntryPlayerNameID );
 	DEBUG_ASSERTCRASH(textEntryPlayerName, ("Could not find the textEntryPlayerName" ));
