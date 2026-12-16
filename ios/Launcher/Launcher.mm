@@ -423,8 +423,11 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
     setenv("CNC_GENERALS_PATH", self.baseURL.fileSystemRepresentation, 1);
     setenv("CNC_GENERALS_ZH_PATH", self.zeroHourURL.fileSystemRepresentation, 1);
 
+    NSLog(@"[GXLauncher][diag] PLAY tapped; both folder URLs are present.");
     if (self.completion) self.completion(YES);
-    [self dismissViewControllerAnimated:NO completion:nil];
+    [self dismissViewControllerAnimated:NO completion:^{
+        NSLog(@"[GXLauncher][diag] launcher dismissed after PLAY.");
+    }];
 }
 
 @end
@@ -434,21 +437,39 @@ extern "C" bool GXRunLauncher(void) {
     __block BOOL finished = NO;
     __block BOOL accepted = NO;
 
+    NSLog(@"[GXLauncher][diag] entry thread=%@ appState=%ld",
+          [NSThread isMainThread] ? @"main" : @"background",
+          (long)UIApplication.sharedApplication.applicationState);
+
     void (^presentLauncher)(void) = ^{
         @autoreleasepool {
+            UIApplication *app = UIApplication.sharedApplication;
             UIWindow *keyWindow = nil;
-            for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+            NSUInteger sceneCount = 0;
+            NSUInteger windowCount = 0;
+            for (UIScene *scene in app.connectedScenes) {
                 if (![scene isKindOfClass:[UIWindowScene class]]) continue;
-                for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+                UIWindowScene *windowScene = (UIWindowScene *)scene;
+                sceneCount++;
+                NSLog(@"[GXLauncher][diag] scene=%@ activationState=%ld windows=%lu",
+                      windowScene, (long)windowScene.activationState,
+                      (unsigned long)windowScene.windows.count);
+                for (UIWindow *window in windowScene.windows) {
+                    windowCount++;
+                    NSLog(@"[GXLauncher][diag] sceneWindow=%@ key=%d hidden=%d root=%@",
+                          window, window.isKeyWindow, window.hidden, window.rootViewController);
                     if (window.isKeyWindow) { keyWindow = window; break; }
                 }
                 if (keyWindow != nil) break;
             }
 
             // SDL's iOS bootstrap may use the legacy app-delegate lifecycle.
-            if (keyWindow == nil) keyWindow = UIApplication.sharedApplication.keyWindow;
+            if (keyWindow == nil) keyWindow = app.keyWindow;
             if (keyWindow == nil) {
-                for (UIWindow *window in UIApplication.sharedApplication.windows) {
+                for (UIWindow *window in app.windows) {
+                    windowCount++;
+                    NSLog(@"[GXLauncher][diag] legacyWindow=%@ key=%d hidden=%d root=%@",
+                          window, window.isKeyWindow, window.hidden, window.rootViewController);
                     if (!window.hidden && window.rootViewController != nil) {
                         keyWindow = window;
                         if (window.isKeyWindow) break;
@@ -457,21 +478,27 @@ extern "C" bool GXRunLauncher(void) {
             }
 
             UIViewController *root = keyWindow.rootViewController;
+            NSLog(@"[GXLauncher][diag] lookup result scenes=%lu windowsSeen=%lu keyWindow=%@ root=%@",
+                  (unsigned long)sceneCount, (unsigned long)windowCount, keyWindow, root);
             if (root == nil) {
-                NSLog(@"[GXLauncher] No host window/root view controller is ready.");
+                NSLog(@"[GXLauncher][diag] FAIL reason=no_window_or_root appState=%ld",
+                      (long)app.applicationState);
                 finished = YES;
                 return;
             }
 
-            NSLog(@"[GXLauncher] Presenting from host controller: %@", root);
+            NSLog(@"[GXLauncher][diag] attempting presentation root=%@ alreadyPresented=%@",
+                  root, root.presentedViewController);
             GXLauncherViewController *launcher = [[GXLauncherViewController alloc] init];
             launcher.modalPresentationStyle = UIModalPresentationFullScreen;
             launcher.completion = ^(BOOL success) {
                 accepted = success;
                 finished = YES;
+                NSLog(@"[GXLauncher][diag] completion invoked accepted=%d", success);
             };
             [root presentViewController:launcher animated:NO completion:^{
-                NSLog(@"[GXLauncher] Launcher presentation completed.");
+                NSLog(@"[GXLauncher][diag] PRESENTATION_COMPLETED presented=%d presenter=%@",
+                      launcher.presentingViewController != nil, launcher.presentingViewController);
             }];
         }
     };
@@ -498,5 +525,6 @@ extern "C" bool GXRunLauncher(void) {
         dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
     }
 
+    NSLog(@"[GXLauncher][diag] exit accepted=%d finished=%d", accepted, finished);
     return accepted;
 }
