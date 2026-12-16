@@ -257,14 +257,6 @@ int main(int argc, char* argv[])
 	__argv = argv;
 
 #if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
-	// GeneralsX @feature OpenAI 15/12/2026 Run the native folder launcher before engine startup.
-	if (!GXRunLauncher()) {
-		fprintf(stderr, "INFO: iOS launcher was cancelled or could not be presented.\n");
-		return 0;
-	}
-#endif
-
-#if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
 	// Diagnostic capture: an icon-launched app's stderr goes nowhere we can read,
 	// so mirror it to a file in Library/Caches (purgeable, not user-visible). This
 	// lets us pull a full engine log after an on-device session — essential for
@@ -527,6 +519,17 @@ int main(int argc, char* argv[])
 			return 1;
 		}
 
+#if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
+		// Present the native launcher only after SDL has created its UIWindow and
+		// root view controller. Calling GXRunLauncher before SDL video startup
+		// leaves no host window to present from and produces a black launch screen.
+		if (!GXRunLauncher()) {
+			fprintf(stderr, "INFO: iOS launcher was cancelled or could not be presented.\n");
+			exitcode = 0;
+			goto skip_game_main;
+		}
+#endif
+
 		// Store window handle globally (cast SDL_Window* to HWND for compatibility)
 		ApplicationHWnd = (HWND)TheSDL3Window;
 		fprintf(stderr, "INFO: SDL3 window created successfully\n");
@@ -616,11 +619,12 @@ int main(int argc, char* argv[])
 #endif
 		}
 
-		// Call cross-platform game entry point
+		// Call cross-platform game entry point unless the iOS launcher was cancelled.
 		exitcode = GameMain();
 
 		fprintf(stderr, "INFO: GameMain() returned with code %d\n", exitcode);
 
+skip_game_main:
 	} catch (const std::exception& e) {
 		fprintf(stderr, "FATAL: Unhandled exception in main(): %s\n", e.what());
 		exitcode = 1;
