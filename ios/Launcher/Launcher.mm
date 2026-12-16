@@ -16,6 +16,10 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
 @property(nonatomic, strong) UIButton *playButton;
 @property(nonatomic, strong) UIView *baseStatus;
 @property(nonatomic, strong) UIView *zeroHourStatus;
+@property(nonatomic, strong) UILabel *baseFolderTitle;
+@property(nonatomic, strong) UILabel *zeroHourFolderTitle;
+@property(nonatomic, strong) UILabel *baseRequiredBadge;
+@property(nonatomic, strong) UILabel *zeroHourRequiredBadge;
 @property(nonatomic, assign) BOOL selectingBase;
 @end
 
@@ -113,9 +117,12 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
     card.layer.borderColor = [UIColor colorWithWhite:0.19 alpha:1.0].CGColor;
 
     UILabel *heading = [self makeLabel:title size:19 weight:UIFontWeightBold color:UIColor.whiteColor];
+    BOOL isBaseCard = [title hasPrefix:@"1."];
     UILabel *folderTitle = [self makeLabel:@"Belum dipilih" size:17 weight:UIFontWeightBold color:UIColor.whiteColor];
     UILabel *detail = [self makeLabel:subtitle size:13 weight:UIFontWeightRegular color:[UIColor colorWithWhite:0.72 alpha:1.0]];
     UILabel *required = [self makeLabel:@"Required" size:12 weight:UIFontWeightSemibold color:[UIColor colorWithRed:1.0 green:0.43 blue:0.20 alpha:1.0]];
+    if (isBaseCard) self.baseFolderTitle = folderTitle; else self.zeroHourFolderTitle = folderTitle;
+    if (isBaseCard) self.baseRequiredBadge = required; else self.zeroHourRequiredBadge = required;
     required.backgroundColor = [UIColor colorWithRed:0.22 green:0.09 blue:0.045 alpha:1.0];
     required.textAlignment = NSTextAlignmentCenter;
     required.layer.cornerRadius = 13;
@@ -226,23 +233,48 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
 
 - (UIView *)makeStatusDot {
     UIView *dot = [[UIView alloc] init];
-    dot.backgroundColor = UIColor.clearColor;
-    dot.layer.cornerRadius = 4;
+    dot.backgroundColor = [UIColor colorWithWhite:0.16 alpha:1.0];
+    dot.layer.cornerRadius = 11;
     dot.layer.borderWidth = 1.5;
-    dot.layer.borderColor = [UIColor colorWithWhite:0.72 alpha:1.0].CGColor;
+    dot.layer.borderColor = [UIColor colorWithWhite:0.62 alpha:1.0].CGColor;
     dot.isAccessibilityElement = YES;
     dot.accessibilityLabel = @"Folder not validated";
+    UIImageView *check = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"checkmark"]];
+    check.tintColor = UIColor.whiteColor;
+    check.contentMode = UIViewContentModeScaleAspectFit;
+    check.tag = 7171;
+    check.hidden = YES;
+    check.translatesAutoresizingMaskIntoConstraints = NO;
+    [dot addSubview:check];
+    [NSLayoutConstraint activateConstraints:@[
+        [check.centerXAnchor constraintEqualToAnchor:dot.centerXAnchor],
+        [check.centerYAnchor constraintEqualToAnchor:dot.centerYAnchor],
+        [check.widthAnchor constraintEqualToConstant:13],
+        [check.heightAnchor constraintEqualToConstant:13]
+    ]];
     return dot;
+}
+
+- (void)updateFolderStatus:(UIView *)status valid:(BOOL)valid url:(NSURL *)url titleLabel:(UILabel *)titleLabel badge:(UILabel *)badge defaultTitle:(NSString *)defaultTitle {
+    status.backgroundColor = valid ? UIColor.systemGreenColor : [UIColor colorWithWhite:0.16 alpha:1.0];
+    status.layer.borderColor = valid ? UIColor.systemGreenColor.CGColor : [UIColor colorWithWhite:0.62 alpha:1.0].CGColor;
+    UIImageView *check = [status viewWithTag:7171];
+    check.hidden = !valid;
+    status.accessibilityLabel = valid ? @"Folder validated" : @"Folder not validated";
+
+    titleLabel.text = valid ? (url.lastPathComponent ?: defaultTitle) : defaultTitle;
+    titleLabel.textColor = valid ? UIColor.systemGreenColor : UIColor.whiteColor;
+    badge.text = valid ? @"Selected" : @"Required";
+    badge.textColor = valid ? [UIColor colorWithRed:0.40 green:0.95 blue:0.58 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.43 blue:0.20 alpha:1.0];
+    badge.backgroundColor = valid ? [UIColor colorWithRed:0.045 green:0.20 blue:0.10 alpha:1.0] : [UIColor colorWithRed:0.22 green:0.09 blue:0.045 alpha:1.0];
 }
 
 - (void)refreshStatus {
     BOOL baseOK = [self folderContainsBIGFiles:self.baseURL];
     BOOL zhOK = [self folderContainsBIGFiles:self.zeroHourURL];
 
-    self.baseStatus.backgroundColor = baseOK ? UIColor.systemGreenColor : UIColor.darkGrayColor;
-    self.zeroHourStatus.backgroundColor = zhOK ? UIColor.systemGreenColor : UIColor.darkGrayColor;
-    self.baseStatus.accessibilityLabel = baseOK ? @"Base Generals folder validated" : @"Base Generals folder missing or invalid";
-    self.zeroHourStatus.accessibilityLabel = zhOK ? @"Zero Hour folder validated" : @"Zero Hour folder missing or invalid";
+    [self updateFolderStatus:self.baseStatus valid:baseOK url:self.baseURL titleLabel:self.baseFolderTitle badge:self.baseRequiredBadge defaultTitle:@"Belum dipilih"];
+    [self updateFolderStatus:self.zeroHourStatus valid:zhOK url:self.zeroHourURL titleLabel:self.zeroHourFolderTitle badge:self.zeroHourRequiredBadge defaultTitle:@"Belum dipilih"];
     self.playButton.enabled = baseOK && zhOK;
     self.playButton.alpha = self.playButton.enabled ? 1.0 : 0.48;
     [self.playButton setTitle:(self.playButton.enabled ? @"PLAY" : @"🔒  PLAY") forState:UIControlStateNormal];
