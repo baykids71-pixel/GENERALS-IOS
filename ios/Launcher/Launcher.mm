@@ -244,7 +244,11 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
     self.baseStatus.accessibilityLabel = baseOK ? @"Base Generals folder validated" : @"Base Generals folder missing or invalid";
     self.zeroHourStatus.accessibilityLabel = zhOK ? @"Zero Hour folder validated" : @"Zero Hour folder missing or invalid";
     self.playButton.enabled = baseOK && zhOK;
-    self.playButton.alpha = self.playButton.enabled ? 1.0 : 0.35;
+    self.playButton.alpha = self.playButton.enabled ? 1.0 : 0.48;
+    [self.playButton setTitle:(self.playButton.enabled ? @"PLAY" : @"🔒  PLAY") forState:UIControlStateNormal];
+    self.playButton.backgroundColor = self.playButton.enabled
+        ? [UIColor colorWithWhite:0.16 alpha:1.0]
+        : [UIColor colorWithWhite:0.10 alpha:1.0];
 }
 
 - (void)chooseBaseFolder {
