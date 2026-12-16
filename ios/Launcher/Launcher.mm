@@ -61,7 +61,9 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
 - (void)applyLanguage:(NSString *)language {
     self.language = [language isEqualToString:@"id"] ? @"id" : @"en";
     [[NSUserDefaults standardUserDefaults] setObject:self.language forKey:@"GXLauncherLanguage"];
-    [self.languageControl setTitle:( [self.language isEqualToString:@"id"] ? @"  ID  ▾" : @"  EN  ▾") forState:UIControlStateNormal];
+    [self.languageControl setTitle:( [self.language isEqualToString:@"id"] ? @"ID  ▾" : @"EN  ▾") forState:UIControlStateNormal];
+    [self.languageControl setImage:[UIImage systemImageNamed:@"globe"] forState:UIControlStateNormal];
+    self.languageControl.tintColor = UIColor.whiteColor;
     self.mainTitle.text = @"GENERALS";
     self.mainSubtitle.text = @"ZERO HOUR LAUNCHER";
     self.baseHeading.text = [self localized:@"base"];
@@ -77,8 +79,8 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
 - (void)toggleLanguageMenu {
     self.languageMenu.hidden = !self.languageMenu.hidden;
     [self.languageControl setTitle:(self.languageMenu.hidden
-        ? ([self.language isEqualToString:@"id"] ? @"  ID  ▾" : @"  EN  ▾")
-        : ([self.language isEqualToString:@"id"] ? @"  ID  ▴" : @"  EN  ▴")) forState:UIControlStateNormal];
+        ? ([self.language isEqualToString:@"id"] ? @"ID  ▾" : @"EN  ▾")
+        : ([self.language isEqualToString:@"id"] ? @"ID  ▴" : @"EN  ▴")) forState:UIControlStateNormal];
 }
 
 - (UIButton *)languageOption:(NSString *)title language:(NSString *)language {
@@ -151,8 +153,10 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
 
     UILabel *heading = [self makeLabel:title size:19 weight:UIFontWeightBold color:UIColor.whiteColor];
     BOOL isBaseCard = [title hasPrefix:@"1."];
-    UILabel *folderTitle = [self makeLabel:@"Belum dipilih" size:17 weight:UIFontWeightBold color:UIColor.whiteColor];
+    UILabel *folderTitle = [self makeLabel:@"Not selected" size:17 weight:UIFontWeightBold color:UIColor.whiteColor];
     UILabel *detail = [self makeLabel:subtitle size:13 weight:UIFontWeightRegular color:[UIColor colorWithWhite:0.72 alpha:1.0]];
+    if (isBaseCard) { self.baseHeading = heading; self.baseDetail = detail; }
+    else { self.zeroHourHeading = heading; self.zeroHourDetail = detail; }
     UILabel *required = [self makeLabel:@"Required" size:12 weight:UIFontWeightSemibold color:[UIColor colorWithRed:1.0 green:0.43 blue:0.20 alpha:1.0]];
     if (isBaseCard) self.baseFolderTitle = folderTitle; else self.zeroHourFolderTitle = folderTitle;
     if (isBaseCard) self.baseRequiredBadge = required; else self.zeroHourRequiredBadge = required;
@@ -347,7 +351,7 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
     BOOL baseOK = (self.baseURL != nil && self.baseURL.isFileURL);
     BOOL zhOK = (self.zeroHourURL != nil && self.zeroHourURL.isFileURL);
 
-    [self updateFolderStatus:self.baseStatus valid:baseOK url:self.baseURL titleLabel:self.baseFolderTitle badge:self.baseRequiredBadge defaultTitle:@"Belum dipilih"];
+    [self updateFolderStatus:self.baseStatus valid:baseOK url:self.baseURL titleLabel:self.baseFolderTitle badge:self.baseRequiredBadge defaultTitle:[self localized:@"notSelected"]];
     [self updateFolderStatus:self.zeroHourStatus valid:zhOK url:self.zeroHourURL titleLabel:self.zeroHourFolderTitle badge:self.zeroHourRequiredBadge defaultTitle:@"Belum dipilih"];
     self.playButton.enabled = baseOK && zhOK;
     self.playButton.alpha = self.playButton.enabled ? 1.0 : 0.48;
