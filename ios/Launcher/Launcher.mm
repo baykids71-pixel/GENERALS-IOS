@@ -44,44 +44,6 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
     return url;
 }
 
-- (BOOL)folderContainsBIGFiles:(NSURL *)url {
-    if (url == nil || !url.isFileURL) return NO;
-
-    NSNumber *isDirectory = nil;
-    NSError *error = nil;
-    if (![url getResourceValue:&isDirectory forKey:NSURLIsDirectoryKey error:&error] ||
-        !isDirectory.boolValue) return NO;
-
-    NSArray<NSURL *> *items = [[NSFileManager defaultManager]
-        contentsOfDirectoryAtURL:url
-        includingPropertiesForKeys:@[NSURLIsRegularFileKey, NSURLFileSizeKey]
-        options:NSDirectoryEnumerationSkipsHiddenFiles
-        error:&error];
-    if (items == nil) return NO;
-
-    // Match the engine's BIGF archive loader: require a readable, non-empty
-    // top-level .big file with the BIGF magic, not just a filename extension.
-    for (NSURL *item in items) {
-        if ([item.pathExtension caseInsensitiveCompare:@"big"] != NSOrderedSame) continue;
-
-        NSNumber *isRegular = nil;
-        NSNumber *fileSize = nil;
-        if (![item getResourceValue:&isRegular forKey:NSURLIsRegularFileKey error:nil] ||
-            !isRegular.boolValue) continue;
-        if (![item getResourceValue:&fileSize forKey:NSURLFileSizeKey error:nil] ||
-            fileSize.unsignedLongLongValue < 12) continue;
-
-        NSFileHandle *handle = [NSFileHandle fileHandleForReadingFromURL:item error:nil];
-        if (handle == nil) continue;
-        NSData *header = [handle readDataOfLength:4];
-        [handle closeFile];
-        if (header.length == 4 && memcmp(header.bytes, "BIGF", 4) == 0) {
-            return YES;
-        }
-    }
-    return NO;
-}
-
 - (UILabel *)makeLabel:(NSString *)text size:(CGFloat)size weight:(UIFontWeight)weight color:(UIColor *)color {
     UILabel *label = [[UILabel alloc] init];
     label.text = text;
@@ -270,8 +232,9 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
 }
 
 - (void)refreshStatus {
-    BOOL baseOK = [self folderContainsBIGFiles:self.baseURL];
-    BOOL zhOK = [self folderContainsBIGFiles:self.zeroHourURL];
+    // The user-selected folder is the game root. The engine discovers archives in its subfolders.
+    BOOL baseOK = (self.baseURL != nil && self.baseURL.isFileURL);
+    BOOL zhOK = (self.zeroHourURL != nil && self.zeroHourURL.isFileURL);
 
     [self updateFolderStatus:self.baseStatus valid:baseOK url:self.baseURL titleLabel:self.baseFolderTitle badge:self.baseRequiredBadge defaultTitle:@"Belum dipilih"];
     [self updateFolderStatus:self.zeroHourStatus valid:zhOK url:self.zeroHourURL titleLabel:self.zeroHourFolderTitle badge:self.zeroHourRequiredBadge defaultTitle:@"Belum dipilih"];
@@ -309,17 +272,6 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
     BOOL accessStarted = [url startAccessingSecurityScopedResource];
     (void)accessStarted;
 
-    if (![self folderContainsBIGFiles:url]) {
-        [url stopAccessingSecurityScopedResource];
-        UIAlertController *alert = [UIAlertController
-            alertControllerWithTitle:@"Invalid game folder"
-            message:@"This folder must contain at least one .big game archive at its top level. Please select the actual game folder."
-            preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-        [self presentViewController:alert animated:YES completion:nil];
-        return;
-    }
-
     NSError *error = nil;
     NSData *bookmark = [url bookmarkDataWithOptions:0
                      includingResourceValuesForKeys:nil
@@ -350,8 +302,8 @@ static NSString * const kZHBookmarkKey = @"GXZeroHourFolderBookmark";
 }
 
 - (void)playGame {
-    if (![self folderContainsBIGFiles:self.baseURL] ||
-        ![self folderContainsBIGFiles:self.zeroHourURL]) return;
+    if (self.baseURL == nil || !self.baseURL.isFileURL ||
+        self.zeroHourURL == nil || !self.zeroHourURL.isFileURL) return;
 
     setenv("CNC_GENERALS_PATH", self.baseURL.fileSystemRepresentation, 1);
     setenv("CNC_GENERALS_ZH_PATH", self.zeroHourURL.fileSystemRepresentation, 1);
