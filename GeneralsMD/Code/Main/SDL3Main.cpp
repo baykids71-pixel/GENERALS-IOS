@@ -625,6 +625,7 @@ int main(int argc, char* argv[])
 		fprintf(stderr, "INFO: GameMain() returned with code %d\n", exitcode);
 
 skip_game_main:
+		; // Continue through the normal SDL and engine cleanup path.
 	} catch (const std::exception& e) {
 		fprintf(stderr, "FATAL: Unhandled exception in main(): %s\n", e.what());
 		exitcode = 1;
